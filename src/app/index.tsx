@@ -1,98 +1,213 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatButton } from '@/components/FlatButton';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View, } from "react-native";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+interface ItemRegistro {
+  id: string;
+  nome: string;
+  dataHora: string;
+  icone: keyof typeof Ionicons.glyphMap;
+}
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+const DADOS_EXEMPLO: ItemRegistro[] = [
+  {
+    id: '1',
+    nome: 'Relatório de Produção',
+    dataHora: '24/11/2026 10:20',
+    icone: 'document-text-outline',
+  },
+  {
+    id: '2',
+    nome: 'Controle de Colheita - Talhão 04',
+    dataHora: '24/11/2026 09:45',
+    icone: 'leaf-outline',
+  },
+  {
+    id: '3',
+    nome: 'Apontamento de Máquinas',
+    dataHora: '23/11/2026 17:10',
+    icone: 'construct-outline',
+  },
+  {
+    id: '4',
+    nome: 'Análise de Solo e Insumos',
+    dataHora: '23/11/2026 14:30',
+    icone: 'analytics-outline',
+  },
+  {
+    id: '5',
+    nome: 'Testes',
+    dataHora: '23/11/2026 14:30',
+    icone: 'analytics-outline',
+  },
+  {
+    id: '6',
+    nome: 'Apontamento de Máquinas',
+    dataHora: '23/11/2026 17:10',
+    icone: 'construct-outline',
+  },
+  {
+    id: '7',
+    nome: 'Análise de Solo e Insumos',
+    dataHora: '23/11/2026 14:30',
+    icone: 'analytics-outline',
+  },
+  {
+    id: '8',
+    nome: 'Testes',
+    dataHora: '23/11/2026 14:30',
+    icone: 'analytics-outline',
+  },
+  {
+    id: '9',
+    nome: 'Testes',
+    dataHora: '23/11/2026 14:30',
+    icone: 'analytics-outline',
+  },
+];
+
+interface CardItemProps {
+  item: ItemRegistro;
+  onPress: (item: ItemRegistro) => void;
+}
+
+export function CardItem({ item, onPress }: CardItemProps) {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.75}
+      onPress={() => onPress(item)}
+    >
+      <View style={styles.iconContainer}>
+        <Ionicons name={item.icone} size={28} color="#374151" />
+      </View>
+
+      <View style={styles.content}>
+        <Text style={styles.nome} numberOfLines={2}>
+          {item.nome}
+        </Text>
+
+        <Text style={styles.dataHora}>{item.dataHora}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+export default function Index() {
+  function handlePressCard(item: ItemRegistro) {
+    console.log('Item selecionado:', item.nome);
+    router.push({
+    pathname: '/detail',
+    params: { id: String(item.id) }, // Garante string
+});
+  }
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+  function handleNovoItem() {
+    router.push({
+      pathname: '/detail',
+      params: { id: String(0) },
+    }); // Ajuste para a rota desejada
+  }
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+  return (    
+    <View style={styles.container}>  
+      <View style={styles.headerRow}>
+        
+      </View>
+
+      {/* Lista de cards */}
+      <FlatList
+        data={DADOS_EXEMPLO}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <CardItem item={item} onPress={handlePressCard} />
+        )}
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        showsVerticalScrollIndicator={false}
+      />
+
+      <FlatButton
+          title=""
+          iconName="plus"
+          onPress={handleNovoItem}
+          style={styles.actionButton}
+        />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+   /* alignItems: "center",
+    justifyContent: "center",*/
+  },
+  screenTitle: {
+    width: '100%',
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  separator: {
+    height: 12,
+  },
+  card: {
     flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    minHeight: 88,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 12,
+    gap: 12,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
   },
-  heroSection: {
-    alignItems: 'center',
+  iconContainer: {
+    alignSelf: 'stretch',
+    aspectRatio: 1,
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    alignItems: 'center',
+    backgroundColor: '#e5e7eb',
+    borderRadius: 10,
   },
-  title: {
+  content: {
+    flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  nome: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#111827',
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  dataHora: {
+    fontSize: 12,
+    color: '#6b7280',
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  headerRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  actionButton: {
+    paddingHorizontal: 8,
   },
 });
