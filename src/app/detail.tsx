@@ -1,12 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import {
-  ActivityIndicator,
   Alert,
-  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,8 +12,10 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
+
+import { atualizar, buscarPorId, excluir, inserir } from '../database/database';
 
 interface FormUsuarioData {
   nome: string;
@@ -39,7 +39,18 @@ export default function Detail({
   onCancelar,
   onDeletar,
 }: FormularioUsuarioProps) {
-    const { id } = useLocalSearchParams<{id: string}>();
+    const db = useSQLiteContext();
+    const { reset } = useForm<FormUsuarioData>(); 
+    //const { id } = useLocalSearchParams<{id: string}>();
+    const {id: idParam} = useLocalSearchParams<{id?: string}>();
+    const id = Number(idParam ?? 0);
+
+    {/* */}
+    const[nome, setNome] = useState('');      
+    const[usuario, setUsuario] = useState('');
+    const[senha, setSenha] = useState('');
+    const[observacao, setObservacao] = useState<string | null>('');
+    {/* */}
     const [mostrarSenha, setMostrarSenha] = useState(false);
 
     const usuarioRef = useRef<React.ComponentRef<typeof TextInput>>(null);    
@@ -47,10 +58,10 @@ export default function Detail({
     const observacaoRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
     const {
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<FormUsuarioData>({
+      control,
+      handleSubmit,
+      formState: { errors, isSubmitting, isDirty },
+    } = useForm<FormUsuarioData>({
     defaultValues: {
       nome: valoresIniciais?.nome ?? '',
       usuario: valoresIniciais?.usuario ?? '',
@@ -58,45 +69,107 @@ export default function Detail({
       observacao: valoresIniciais?.observacao ?? '',
     },
     mode: 'onBlur', // Valida ao sair do campo e no submit, evitando ruído enquanto digita
-  });
+    });
 
-async function handleFormSubmit(data: FormUsuarioData) {
-    if (onSalvar) {
-      await onSalvar(data);
-    } else {
-      Alert.alert('Dados válidos', JSON.stringify(data, null, 2));
+    useEffect(() => {
+      if (id > 0) {
+        buscarPorId(db, id).then((reg) => {
+          if (!reg) {
+            Alert.alert('Atenção', 'Registro não encontrado.');
+            router.back();
+            return;
+          }
+          setNome(reg.nome);
+          setUsuario(reg.usuario ?? '');
+          setSenha(reg.senha);
+          setObservacao(reg.observacao);
+          
+        });
+      }
+    }, [db, id]);    
+
+
+  const salvar = async () => {
+    if (!nome.trim()) {
+      Alert.alert('Atenção', 'Informe o nome.');
+      return;
     }
-  }
-
-  function handleConfirmarDelete() {
-    Alert.alert(
-      'Excluir registro',
-      'Tem certeza de que deseja excluir este usuário? Essa ação não poderá ser desfeita.',
-      [
-        { text: 'Voltar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: async () => {
-            if (onDeletar) {
-              await onDeletar();
-            } else {
-              Alert.alert('Excluído', 'Registro removido.');
-            }
-          },
+    const dados = {
+      nome: nome.trim(),
+      usuario: usuario.trim(),
+      senha: senha.trim(),
+      observacao: observacao ?? ''
+    };
+    try {
+      if (id > 0) await atualizar(db, { id, ...dados });
+      else await inserir(db, dados);
+      router.back();
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível salvar.');
+    }
+  };
+ 
+  const confirmarExclusao = () =>
+    Alert.alert('Excluir', 'Deseja excluir este registro?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: async () => {
+          await excluir(db, id);
+          router.back();
         },
-      ]
-    );
-  }  
+      },
+    ]);    
+{/* 
+    async function handleFormSubmit(data: FormUsuarioData) {
+      const dados = {
+        nome: data.nome,
+        usuario: data.usuario,
+        senha: data.senha,
+        observacao: data.observacao
+      }
+      alert(data.nome)
+      await inserir(db, dados);
+      router.back();
 
-  function handleConfirmarCancelar() {
-    if (onCancelar) {
-      onCancelar();
-    } else {
-      Alert.alert('Cancelado', 'Alterações descartadas.');
+      if (onSalvar) {
+        await onSalvar(data);
+      } else {
+        Alert.alert('Dados válidos', JSON.stringify(data, null, 2));
+      }
     }
-  }
+      
 
+    function handleConfirmarDelete() {
+      Alert.alert(
+        'Excluir registro',
+        'Tem certeza de que deseja excluir este usuário? Essa ação não poderá ser desfeita.',
+        [
+          { text: 'Voltar', style: 'cancel' },
+          {
+            text: 'Excluir',
+            style: 'destructive',
+            onPress: async () => {
+              if (onDeletar) {
+                await onDeletar();
+              } else {
+                Alert.alert('Excluído', 'Registro removido.');
+              }
+            },
+          },
+        ]
+      );
+    }  
+
+    function handleConfirmarCancelar() {
+      if (onCancelar) {
+        onCancelar();
+      } else {
+        Alert.alert('Cancelado', 'Alterações descartadas.');
+      }
+    }
+*/}
   return (
     <View style={styles.flex}>
       <Stack.Screen
@@ -112,20 +185,21 @@ async function handleFormSubmit(data: FormUsuarioData) {
         colors={['#d1d5db', '#ffffff']}
         style={StyleSheet.absoluteFill}
       />
-
+{/*
       <KeyboardAvoidingView
-              style={styles.flex}
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+*/}        
       {/*<Text style={styles.screenTitle}>Cadastro de Usuário</Text>*/}
-
+{/* 
       <View style={styles.formCard}>
-        {/* Campo Nome */}
+        {/* Campo Nome 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Nome</Text>
           <Controller
@@ -161,7 +235,7 @@ async function handleFormSubmit(data: FormUsuarioData) {
           )}
         </View>
 
-        {/* Campo Usuário */}
+        {/* Campo Usuário 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Usuário</Text>
           <Controller
@@ -203,7 +277,7 @@ async function handleFormSubmit(data: FormUsuarioData) {
           )}
         </View>
 
-        {/* Campo Senha com Ícone de Olho */}
+        {/* Campo Senha com Ícone de Olho *
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Senha</Text>
           <Controller
@@ -260,7 +334,7 @@ async function handleFormSubmit(data: FormUsuarioData) {
             <Text style={styles.errorText}>{errors.senha.message}</Text>
           )}
         </View>
-        {/* Campo Observação */}
+        {/* Campo Observação 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Observação</Text>
           <Controller
@@ -297,8 +371,8 @@ async function handleFormSubmit(data: FormUsuarioData) {
         </View>
       </View>
       </ScrollView>
-
-      {/* Barra de ações na parte inferior */}
+*/}
+      {/* Barra de ações na parte inferior 
       <View style={styles.footer}>
         <View style={styles.actionsRow}>
           {modoEdicao && (
@@ -329,7 +403,7 @@ async function handleFormSubmit(data: FormUsuarioData) {
               (!isDirty && modoEdicao) && styles.saveButtonSubtle,
               isSubmitting && styles.buttonDisabled,
             ]}
-            onPress={()=>{handleSubmit(handleFormSubmit)}}
+            onPress={()=> {handleSubmit(handleFormSubmit)}}
             disabled={isSubmitting}
             activeOpacity={0.8}
           >
@@ -345,7 +419,59 @@ async function handleFormSubmit(data: FormUsuarioData) {
         </View>
       </View> 
       </KeyboardAvoidingView>
+*/}
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Stack.Screen
+        options={{ title: id > 0 ? `Editar #${id}` : 'Novo registro' }}
+      />
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.label}>Nome</Text>
+        <TextInput
+          style={styles.input}
+          value={nome}
+          onChangeText={setNome}
+          placeholder="Ex.: Nome da informação"
+        />
+ 
+        <Text style={styles.label}>Usuário</Text>
+        <TextInput
+          style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+          value={usuario}
+          onChangeText={setUsuario}
+          placeholder="Nome do usuário..."
+        />
 
+        <Text style={styles.label}>Senha</Text>
+        <TextInput
+          style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+          value={senha}
+          onChangeText={setSenha}
+          placeholder="Senha"
+        />
+
+        <Text style={styles.label}>Observação</Text>
+        <TextInput
+          style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+          value={observacao ?? ''}
+          onChangeText={setObservacao}
+          multiline
+          placeholder="Nome do usuário..."
+        />
+ 
+        <TouchableOpacity style={styles.botaoSalvar} onPress={salvar}>
+          <Text style={styles.botaoTexto}>Salvar</Text>
+        </TouchableOpacity>
+ 
+        {id > 0 && (
+          <TouchableOpacity style={styles.botaoExcluir} onPress={confirmarExclusao}>
+            <Text style={styles.botaoTexto}>Excluir</Text>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+      </KeyboardAvoidingView>  
     </View>
   );
 }
@@ -503,4 +629,31 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.5,
   },  
+
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#d0d0d5',
+    backgroundColor: '#fff',
+    marginRight: 8,
+  },
+  chipAtivo: { backgroundColor: '#0a84ff', borderColor: '#0a84ff' },
+  chipTextoAtivo: { color: '#fff' },
+  botaoSalvar: {
+    backgroundColor: '#0a84ff',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 28,
+  },
+  botaoExcluir: {
+    backgroundColor: '#ff3b30',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  botaoTexto: { color: '#fff', fontWeight: '600', fontSize: 16 },  
 });
